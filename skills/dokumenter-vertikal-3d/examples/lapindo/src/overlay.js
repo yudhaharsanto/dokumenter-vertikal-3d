@@ -5,8 +5,8 @@ export const W = 1080, H = 1920;
 const SERIF = 'Fraunces', SANS = 'Inter';
 const INK = '#f6efe2', AMB = '#f0b45a', RED = '#ff7a55';
 
-export function makeOverlay() {
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+export function makeOverlay(s = 1) {
+  const cv = document.createElement('canvas'); cv.width = Math.round(W * s); cv.height = Math.round(H * s);
   const g = cv.getContext('2d');
   const font = (px, fam = SANS, wt = 500) => { g.font = `${wt} ${px}px ${fam}, ${fam === SERIF ? 'serif' : 'sans-serif'}`; };
   const text = (s, x, y, { px = 34, fam = SANS, wt = 500, c = INK, a = 1, al = 'center', sp = 0, sh = 18 } = {}) => {
@@ -34,7 +34,7 @@ export function makeOverlay() {
 
   function draw(t, ctx) {
     const v = t - O;
-    g.clearRect(0, 0, W, H);
+    g.setTransform(s, 0, 0, s, 0, 0); g.clearRect(0, 0, W, H);
 
     // lapisan gelap agar teks terbaca
     let gr = g.createLinearGradient(0, 0, 0, 420); gr.addColorStop(0, 'rgba(6,5,4,.55)'); gr.addColorStop(1, 'rgba(6,5,4,0)');

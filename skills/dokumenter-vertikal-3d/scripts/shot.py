@@ -15,7 +15,10 @@ async def main():
     html, out, scale, times = sys.argv[1], sys.argv[2], sys.argv[3], [float(x) for x in sys.argv[4:]]
     os.makedirs(out, exist_ok=True)
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=ARGS)
+        try:    # Chrome asli memakai GPU: jauh lebih cepat dan sama dengan yang dilihat pengguna
+            b = await p.chromium.launch(channel='chrome', args=['--ignore-gpu-blocklist'])
+        except Exception:   # tanpa Chrome terpasang (server): SwiftShader, lambat tapi jalan
+            b = await p.chromium.launch(args=ARGS)
         pg = await b.new_page(viewport={'width': 1080, 'height': 1920})
         errs = []
         pg.on('console', lambda m: errs.append(m.text[:900]) if m.type == 'error' and 'GPU stall' not in m.text else None)
