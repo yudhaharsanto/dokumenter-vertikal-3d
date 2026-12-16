@@ -110,7 +110,7 @@ const blur = pass(`uniform sampler2D tex; uniform vec2 dir; varying vec2 vUv; vo
   c+=(texture2D(tex,vUv+dir*3.231).rgb+texture2D(tex,vUv-dir*3.231).rgb)*.070;
   gl_FragColor=vec4(c,1.); }`, { tex: { value: null }, dir: { value: new THREE.Vector2() } });
 
-const overlay = makeOverlay();
+const overlay = makeOverlay(SCALE);
 const ovTex = new THREE.CanvasTexture(overlay.canvas); ovTex.minFilter = ovTex.magFilter = THREE.LinearFilter; ovTex.generateMipmaps = false;
 const FU = { tex: { value: main.texture }, depth: { value: main.depthTexture }, b1: { value: mips[1].a.texture }, b2: { value: mips[2].a.texture }, b3: { value: mips[3].a.texture }, b4: { value: mips[4].a.texture }, soft: { value: mips[0].a.texture },
   ov: { value: ovTex }, t: { value: 0 }, expo: { value: 1 }, sat: { value: 1 }, fade: { value: 1 }, focus: { value: 30 }, dof: { value: 1 }, near: { value: 0.4 }, far: { value: 2600 } };
@@ -262,15 +262,14 @@ async function loadVO(file) {
 async function exportMP4() {
   if (busy) return;
   if (!('VideoEncoder' in window)) { $('status').textContent = 'Browser ini tidak mendukung ekspor. Pakai Chrome atau Edge terbaru di komputer.'; return; }
-  setPlay(false); busy = true; $('export').disabled = true;
+  setPlay(false); busy = true; $('export').disabled = $('fps').disabled = $('res').disabled = true;
   try {
-    const fps = 30, dur = Math.min(DURATION, +(Q.get('limit') || DURATION)), total = Math.round(dur * fps);
-    let vcfg = null;
-    for (const codec of ['avc1.640032', 'avc1.64002a', 'avc1.4d002a', 'avc1.42002a']) {
-      const c = { codec, width: RW, height: RH, bitrate: 14e6, framerate: fps };
+    const fps = +$('fps').value, dur = Math.min(DURATION, +(Q.get('limit') || DURATION)), total = Math.round(dur * fps);
+    let vcfg = null, vName = 'avc';
+    for (const codec of ['avc1.640034', 'avc1.640033', 'avc1.640032', 'avc1.64002a', 'avc1.4d002a', 'avc1.42002a']) {
+      const c = { codec, width: RW, height: RH, bitrate: Math.min(14e6 * fps / 30 * SCALE * SCALE, 50e6), framerate: fps };
       if ((await VideoEncoder.isConfigSupported(c)).supported) { vcfg = c; break; }
     }
-    let vName = 'avc';
     if (!vcfg) {
       const c = { codec: 'vp09.00.40.08', width: RW, height: RH, bitrate: 14e6, framerate: fps };
       if ((await VideoEncoder.isConfigSupported(c)).supported) { vcfg = c; vName = 'vp9'; }
@@ -300,16 +299,16 @@ async function exportMP4() {
       if (err) throw err;
       renderAt(i / fps);
       const f = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
-      ve.encode(f, { keyFrame: i % 60 === 0 }); f.close();
+      ve.encode(f, { keyFrame: i % (fps * 2) === 0 }); f.close();
       while (ve.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 5));
       if (i % 5 === 0) { $('status').textContent = `Merender frame ${i} / ${total} (${(i / total * 100).toFixed(0)}%) — biarkan tab ini terbuka.`; await new Promise(r => setTimeout(r, 0)); }
     }
     await ve.flush(); if (err) throw err; muxer.finalize();
     const url = URL.createObjectURL(new Blob([muxer.target.buffer], { type: 'video/mp4' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'Lumpur Lapindo 1080x1920.mp4' }); a.click();
-    $('status').textContent = `Selesai: MP4 ${RW}×${RH}, 30 fps` + (withAudio ? ', dengan narasi.' : ', tanpa suara.');
+    const a = Object.assign(document.createElement('a'), { href: url, download: `Lumpur Lapindo ${RW}x${RH} ${fps}fps.mp4` }); a.click();
+    $('status').textContent = `Selesai: MP4 ${RW}×${RH}, ${fps} fps` + (withAudio ? ', dengan narasi.' : ', tanpa suara.');
   } catch (e) { $('status').textContent = 'Ekspor gagal: ' + e.message; }
-  busy = false; $('export').disabled = false;
+  busy = false; $('export').disabled = $('fps').disabled = $('res').disabled = false;
 }
 
 if (RENDER) document.body.classList.add('render');
@@ -318,7 +317,10 @@ else {
   $('seek').max = DURATION;
   $('seek').oninput = e => { if (busy) return; T = +e.target.value; setPlay(false); renderAt(T); stamp(); };
   $('vo').onchange = e => e.target.files[0] && loadVO(e.target.files[0]).catch(() => { $('status').textContent = 'File audio tidak bisa dibaca.'; });
-  $('export').onclick = exportMP4;
+  $('export').onclick = exportMP4; $('export').textContent = `Ekspor MP4 ${RW}×${RH}`;
+  // 4K 120 fps tak bisa diputar real-time (decode Apple M2 ±0,87×) -> jadi slow motion di player
+  if (SCALE >= 2) $('fps').querySelector('option:last-child').remove();
+  $('res').value = String(SCALE); $('res').onchange = e => { Q.set('scale', e.target.value); location.search = Q; };
   stamp(); requestAnimationFrame(loop);
   if (window.VO_B64) loadVO(new File([Uint8Array.from(atob(window.VO_B64), c => c.charCodeAt(0))], 'narasi.mp3', { type: 'audio/mpeg' }))
     .catch(() => { $('status').textContent = 'Narasi tertanam tidak bisa dibaca. Pakai tombol Ganti narasi.'; });

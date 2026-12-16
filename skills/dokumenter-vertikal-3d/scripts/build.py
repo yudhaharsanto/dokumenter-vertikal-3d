@@ -13,7 +13,7 @@ title = sys.argv[2]
 audio = pathlib.Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else None
 
 subprocess.run(['npx', 'esbuild', 'src/main.js', '--bundle', '--minify', '--format=iife',
-                '--outfile=dist/app.js', '--log-level=warning'], check=True, cwd=proj)
+                '--loader:.glb=binary', '--outfile=dist/app.js', '--log-level=warning'], check=True, cwd=proj)
 js = (proj / 'dist/app.js').read_text().replace('</script', '<\\/script')
 
 faces = ''
@@ -35,7 +35,7 @@ html = f"""<!DOCTYPE html>
 body{{background:#0b0908;color:#eee5d5;font:500 14px Inter,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}}
 canvas{{display:block;width:min(96vw,calc((100vh - 130px)*.5625));aspect-ratio:9/16;background:#000;border-radius:14px;box-shadow:0 20px 80px #000}}
 #ui{{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:640px}}
-button,label{{background:#231d17;color:#eee5d5;border:1px solid #4a3d2c;border-radius:999px;padding:8px 16px;cursor:pointer;font:600 13px Inter,sans-serif}}
+button,label,select{{background:#231d17;color:#eee5d5;border:1px solid #4a3d2c;border-radius:999px;padding:8px 16px;cursor:pointer;font:600 13px Inter,sans-serif}}
 button:disabled{{opacity:.5}} #export{{background:#f0b45a;color:#1a1209;border-color:#f0b45a}}
 #seek{{width:min(90vw,520px);accent-color:#f0b45a}} #status{{width:100%;text-align:center;color:#a99c86;font-size:12px}} #vo{{display:none}}
 body.render{{padding:0;background:#000;display:block}} body.render #ui{{display:none}} body.render canvas{{width:1080px;height:1920px;border-radius:0}}
@@ -44,7 +44,7 @@ body.render{{padding:0;background:#000;display:block}} body.render #ui{{display:
 <div id="ui">
 <input id="seek" type="range" min="0" step="0.033" value="0" aria-label="Posisi waktu">
 <button id="play">Putar</button><label for="vo">{'Ganti narasi' if audio else 'Muat narasi (MP3)'}</label><input id="vo" type="file" accept="audio/*">
-<button id="export">Ekspor MP4 1080×1920</button><span id="time"></span>
+<select id="res" aria-label="Resolusi"><option value="1">1080p</option><option value="1.3333333333">2K</option><option value="2">4K</option></select><select id="fps" aria-label="Frame rate"><option>30</option><option selected>60</option><option>120</option></select><button id="export">Ekspor MP4 1080×1920</button><span id="time"></span>
 <div id="status">{status}</div>
 </div>
 {vo}
